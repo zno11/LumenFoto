@@ -1,7 +1,7 @@
 [
   {
-    "folder": "images/albums/ZandvoortSummerThrophy2024/",
-    "cover": "images/albums/ZandvoortSummerThrophy2024/MP-ZandvoortSummerThrophy-63.webp",
+    "folder": "imagesZandvoortSummerThrophy2024/",
+    "cover": "imagesZandvoortSummerThrophy2024/MP-ZandvoortSummerThrophy-63.webp",
     "date": "2024-04-25",
     "featured": true,
     "title": {
@@ -15,8 +15,8 @@
     "featured_images": ["MP-ZandvoortSummerThrophy-73.webp", "MP-ZandvoortSummerThrophy-63.webp", "MP-ZandvoortSummerThrophy-74.webp", "MP-ZandvoortSummerThrophy-10.webp"]
   },
   {
-    "folder": "images/albums/amsterdam-night/",
-    "cover": "images/albums/amsterdam-night/cover.webp",
+    "folder": "images/amsterdam-night/",
+    "cover": "images/amsterdam-night/cover.webp",
     "date": "2026-04-12",
     "featured": true,
     "title": {
