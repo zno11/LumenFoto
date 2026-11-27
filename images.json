@@ -1,0 +1,11 @@
+---
+layout: null
+---
+{%- assign list = "" | split: "" -%}
+{%- for file in site.static_files -%}
+  {%- assign ext = file.extname | downcase -%}
+  {%- if ext == ".webp" or ext == ".jpg" or ext == ".jpeg" or ext == ".png" or ext == ".gif" -%}
+    {%- assign list = list | push: file.path -%}
+  {%- endif -%}
+{%- endfor -%}
+{{ list | jsonify }}

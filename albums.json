@@ -1,7 +1,7 @@
 [
   {
-    "folder": "imagesZandvoortSummerThrophy2024/",
-    "cover": "imagesZandvoortSummerThrophy2024/MP-ZandvoortSummerThrophy-63.webp",
+    "folder": "images/ZandvoortSummerThrophy2024/",
+    "cover": "images/ZandvoortSummerThrophy2024/MP-ZandvoortSummerThrophy-63.webp",
     "date": "2024-04-25",
     "featured": true,
     "title": {
@@ -13,19 +13,5 @@
       "nl": "Een spannende dag op het circuit van Zandvoort met intense races en gepassioneerde fans."
     },
     "featured_images": ["MP-ZandvoortSummerThrophy-73.webp", "MP-ZandvoortSummerThrophy-63.webp", "MP-ZandvoortSummerThrophy-74.webp", "MP-ZandvoortSummerThrophy-10.webp"]
-  },
-  {
-    "folder": "images/amsterdam-night/",
-    "cover": "images/amsterdam-night/cover.webp",
-    "date": "2026-04-12",
-    "featured": true,
-    "title": {
-      "en": "Amsterdam Canals at Night",
-      "nl": "Amsterdamse Grachten 's Nachts"
-    },
-    "description": {
-      "en": "Long exposures along the Prinsengracht.",
-      "nl": "Lange belichtingen langs de Prinsengracht."
-    }
   }
 ]

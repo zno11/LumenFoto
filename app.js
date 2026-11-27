@@ -203,7 +203,35 @@ function applyTranslations(lang) {
     });
 }
 
-const isImageFile = (pathOrFilename) => /\.(jpe?g|png|webp|gif)/i.test(pathOrFilename);
+const isImageFile = (pathOrFilename) => /\.(jpe?g|png|webp|gif)$/i.test(pathOrFilename);
+
+// images.json is filled in by GitHub Pages (Jekyll) with every image in the repo.
+async function loadImageManifest() {
+    try {
+        const response = await fetch(`images.json?t=${Date.now()}`);
+        if (!response.ok) return null;
+        return await response.json();
+    } catch (err) {
+        // Happens when running locally: the file is still an unprocessed template
+        return null;
+    }
+}
+
+// Local testing fallback: works with servers that list folders (e.g. python -m http.server)
+async function scanFolder(folder) {
+    try {
+        const response = await fetch(folder);
+        if (!response.ok) return [];
+        const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+        return Array.from(page.querySelectorAll('a'))
+            .map(a => (a.getAttribute('href') || '').split('?')[0])
+            .filter(isImageFile)
+            .map(href => decodeURIComponent(href.split('/').pop()));
+    } catch (err) {
+        console.warn(`Could not scan folder ${folder}:`, err);
+        return [];
+    }
+}
 
 async function loadAndScanAlbums() {
     activeAlbumsData = []; 
@@ -213,59 +241,30 @@ async function loadAndScanAlbums() {
         if (!jsonResponse.ok) throw new Error("Could not find or read albums.json");
         
         const albumConfigs = await jsonResponse.json();
+        const manifest = await loadImageManifest();
 
         for (let config of albumConfigs) {
-            let filesDetected = [];
-            try {
-                const response = await fetch(config.folder);
-                if (!response.ok) throw new Error(`HTTP target error ${response.status}`);
+            let files = [];
 
-                const htmlString = await response.text();
-                const domParser = new DOMParser();
-                const parsedHTML = domParser.parseFromString(htmlString, 'text/html');
-                const anchoredLinks = Array.from(parsedHTML.querySelectorAll('a'));
-                
-                const trackedNames = new Set();
-
-                anchoredLinks.forEach(anchor => {
-                    let href = anchor.getAttribute('href');
-                    if (!href) return;
-
-                    if (isImageFile(href)) {
-                        if (href.endsWith('.preview')) {
-                            href = href.replace('.preview', '');
-                        }
-
-                        let cleanUrl = href.split('?')[0];
-                        let filename = cleanUrl.split('/').pop();
-                        filename = decodeURIComponent(filename);
-
-                        if (filename && filename !== '..' && filename !== '.') {
-                            trackedNames.add(filename);
-                        }
-                    }
-                });
-
-                filesDetected = Array.from(trackedNames);
-            } catch (err) {
-                console.warn(`Could not live scan directory folder ${config.folder}:`, err);
-                filesDetected = []; 
+            if (manifest) {
+                files = manifest
+                    .map(path => path.replace(/^\//, ''))
+                    .filter(path => path.startsWith(config.folder))
+                    .map(path => path.slice(config.folder.length))
+                    .filter(name => !name.includes('/'));
             }
 
-            console.log(`[Success] Automatically detected ${filesDetected.length} images inside: ${config.folder}`, filesDetected);
+            if (files.length === 0) files = await scanFolder(config.folder);
 
-            // Fallback: if live directory scanning isn't supported by the host
-            // (e.g. static hosting with no directory listing), use featured_images
-            // so the gallery and photo count aren't left empty.
-            if (filesDetected.length === 0 && config.featured_images && config.featured_images.length > 0) {
-                console.warn(`[Fallback] Using featured_images list for ${config.folder} since folder scan returned nothing.`);
-                filesDetected = [...config.featured_images];
+            if (files.length === 0 && config.featured_images) {
+                console.warn(`[Fallback] Only showing featured_images for ${config.folder}`);
+                files = [...config.featured_images];
             }
 
-            activeAlbumsData.push({
-                ...config,
-                images: filesDetected
-            });
+            // Remove duplicates and sort by number (9 before 10 before 100)
+            files = [...new Set(files)].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+            activeAlbumsData.push({ ...config, images: files });
         }
 
     } catch (rootError) {
@@ -306,7 +305,7 @@ function renderInterface() {
                          loading="lazy">
                     <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
                         <span class="text-white font-medium text-sm tracking-wide bg-black/60 backdrop-blur-sm px-4 py-2 rounded-full flex items-center gap-2">
-                            <i class="fas fa-search-plus"></i> View Album
+                            <i class="fas fa-search-plus"></i> ${translations[currentLang].view_album}
                         </span>
                     </div>
                 `;
@@ -372,6 +371,7 @@ let currentImageIndex = 0;
 let isZoomed = false;
 let isDragging = false;
 let didDrag = false; 
+let isSwitching = false;
 let startX = 0, startY = 0;
 let translateX = 0, translateY = 0;
 let currentScale = 1;
@@ -412,7 +412,8 @@ function handleSwipeGesture() {
 function animateImageSwitch(direction) {
     if (isZoomed) return;
     const img = document.getElementById('lightbox-img');
-    if (!img || currentAlbumImages.length <= 1) return;
+    if (!img || currentAlbumImages.length <= 1 || isSwitching) return;
+    isSwitching = true;
 
     const exitClass = direction === 'next' ? 'lightbox-swipe-left' : 'lightbox-swipe-right';
     const enterClass = direction === 'next' ? 'lightbox-enter-right' : 'lightbox-enter-left';
@@ -432,6 +433,12 @@ function animateImageSwitch(direction) {
         requestAnimationFrame(() => {
             setTimeout(() => {
                 img.className = "max-w-full max-h-full object-contain rounded shadow-2xl lightbox-animate-reset";
+
+                // Remove the animation class afterwards: its !important transform blocks zooming
+                setTimeout(() => {
+                    resetZoom();
+                    isSwitching = false;
+                }, 260);
             }, 20);
         });
     }, 200); 
@@ -571,8 +578,8 @@ function handleImageScroll(e) {
     }
 
     const factor = currentScale / oldScale;
-    translateX = (translateX - (rect.width / 2 - mouseX)) * factor + (rect.width / 2 - mouseX);
-    translateY = (translateY - (rect.height / 2 - mouseY)) * factor + (rect.height / 2 - mouseY);
+    translateX += (rect.width / 2 - mouseX) * (factor - 1);
+    translateY += (rect.height / 2 - mouseY) * (factor - 1);
 
     img.className = "max-w-full max-h-full object-contain rounded shadow-2xl border border-white/10 cursor-grab will-change-transform";
     img.style.transition = "transform 0.1s ease-out"; 
@@ -645,15 +652,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!lightbox || !img) return;
 
+    // Closing only hides the lightbox, so you stay in the album you were viewing
     const closeAction = () => {
-        // Return browser history contextually backward out of deep lightbox hash states safely
-        if (window.location.hash.startsWith('#gallery-')) {
-            window.location.hash = 'portfolio';
-        } else {
-            lightbox.classList.add('hidden');
-            document.body.style.overflow = ''; 
-            resetZoom();
-        }
+        lightbox.classList.add('hidden');
+        document.body.style.overflow = '';
+        resetZoom();
     };
 
     if (closeBtn) closeBtn.onclick = closeAction;
